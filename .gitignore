@@ -1,0 +1,10 @@
+/target/
+/node_modules/
+/.env
+/.env.local
+/.env.*.local
+!/.env.example
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
