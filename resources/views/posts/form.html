@@ -1,0 +1,147 @@
+{% extends "layout.html" %}
+{% from "translations.html" import t %}
+{% from "posts/parts.html" import field_errors, error_attrs %}
+{% set editing = post is defined and post %}
+{% set values = form or post or {} %}
+{% set heading = "Edit Post" if editing else "Create Post" %}
+{% block title %}{{ t(lang, heading) }} · Basic CRUD{% endblock %}
+{% block body %}
+<div class="narrow">
+    <header class="form-heading">
+        <nav class="breadcrumb" aria-label="{{ t(lang, 'Breadcrumb') }}">
+            {% if editing %}<a href="/posts/{{ post.id }}{{ query }}">{{ t(lang, "Back to post") }}</a><span aria-hidden="true">/</span>{% endif %}
+            <a href="/posts{{ query }}">{{ t(lang, "All Posts" if editing else "Back to posts") }}</a>
+        </nav>
+        <h1>{{ t(lang, heading) }}</h1>
+    </header>
+    <form class="card post-form" method="post" enctype="multipart/form-data"
+          action="{{ '/posts/' ~ post.id if editing else '/posts' }}{{ query }}" novalidate>
+        <input type="hidden" name="_token" value="{{ csrf_token }}">
+        {% if editing %}<input type="hidden" name="_method" value="PUT">{% endif %}
+        {% if errors %}
+            <div class="error-notice" role="alert" tabindex="-1" data-validation-summary>
+                <strong>{{ t(lang, "Check the highlighted fields.") }}</strong>
+                <ul>
+                    {% for field, messages in errors | items %}
+                        {% for message in messages %}<li>{{ message }}</li>{% endfor %}
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+        <div class="form-grid">
+            <section class="form-section story">
+                <h2>{{ t(lang, "Story") }}</h2>
+                <div class="form-fields">
+                    <div class="field">
+                        <label for="title">{{ t(lang, "Title") }}</label>
+                        <input id="title" name="title" value="{{ values.title or '' }}" placeholder="{{ t(lang, 'Title') }}" required maxlength="100" {{ error_attrs(errors, "title") }}>
+                        {{ field_errors(errors, "title") }}
+                    </div>
+                    <div class="field">
+                        <label for="slug">{{ t(lang, "Slug") }}</label>
+                        <input id="slug" name="slug" value="{{ values.slug or '' }}" placeholder="post-slug-url" required
+                               maxlength="120" spellcheck="false" autocapitalize="none" dir="ltr"
+                               pattern="[A-Za-z0-9_\-]+" {{ error_attrs(errors, "slug") }}>
+                        {{ field_errors(errors, "slug") }}
+                    </div>
+                    <div class="field">
+                        <label for="description">{{ t(lang, "Description") }}</label>
+                        <textarea id="description" name="description" rows="3" placeholder="{{ t(lang, 'Description') }}" required {{ error_attrs(errors, "description") }}>{{ values.description or '' }}</textarea>
+                        {{ field_errors(errors, "description") }}
+                    </div>
+                    <div class="field">
+                        <label for="content" id="content-label">{{ t(lang, "Content") }}</label>
+                        <textarea id="content" name="content" rows="12" required {{ error_attrs(errors, "content") }}>{{ values.content or '' }}</textarea>
+                        {{ field_errors(errors, "content") }}
+                        <template id="editor-toolbar-labels">
+                            <span data-trix-key="bold">{{ t(lang, "Bold") }}</span>
+                            <span data-trix-key="italic">{{ t(lang, "Italic") }}</span>
+                            <span data-trix-key="strike">{{ t(lang, "Strikethrough") }}</span>
+                            <span data-trix-key="link">{{ t(lang, "Link") }}</span>
+                            <span data-trix-key="heading1">{{ t(lang, "Heading") }}</span>
+                            <span data-trix-key="quote">{{ t(lang, "Quote") }}</span>
+                            <span data-trix-key="code">{{ t(lang, "Code") }}</span>
+                            <span data-trix-key="bullet">{{ t(lang, "Bullets") }}</span>
+                            <span data-trix-key="number">{{ t(lang, "Numbers") }}</span>
+                            <span data-trix-key="decreaseNestingLevel">{{ t(lang, "Decrease indent") }}</span>
+                            <span data-trix-key="increaseNestingLevel">{{ t(lang, "Increase indent") }}</span>
+                            <span data-trix-key="undo">{{ t(lang, "Undo") }}</span>
+                            <span data-trix-key="redo">{{ t(lang, "Redo") }}</span>
+                        </template>
+                    </div>
+                </div>
+            </section>
+
+            <div class="form-sidebar">
+                <section class="form-section">
+                    <h2>{{ t(lang, "Publishing") }}</h2>
+                    <div class="form-fields">
+                        <div class="field">
+                            <label for="category_id">{{ t(lang, "Category") }}</label>
+                            <select id="category_id" name="category_id" required {{ error_attrs(errors, "category_id") }}>
+                                <option value="">{{ t(lang, "Select a Category") }}</option>
+                                {% for category in categories %}
+                                    <option value="{{ category.id }}" {% if ((values.category_id or '') | string) == (category.id | string) %}selected{% endif %}>{{ category.title }}</option>
+                                {% endfor %}
+                            </select>
+                            {{ field_errors(errors, "category_id") }}
+                        </div>
+                        <div class="field">
+                            <label for="published_at">{{ t(lang, "Published At") }}</label>
+                            <input id="published_at" name="published_at" type="datetime-local"
+                                   value="{{ (values.published_at or '')[:16] | replace(' ', 'T') }}" {{ error_attrs(errors, "published_at") }}>
+                            {{ field_errors(errors, "published_at") }}
+                        </div>
+                        <fieldset>
+                            <legend>{{ t(lang, "Is Featured") }}</legend>
+                            <div class="radios" {{ error_attrs(errors, "is_featured") }}>
+                                <label><input type="radio" name="is_featured" value="0" {% if not values.is_featured or values.is_featured == '0' %}checked{% endif %}> {{ t(lang, "Not Featured") }}</label>
+                                <label><input type="radio" name="is_featured" value="1" {% if values.is_featured and values.is_featured != '0' %}checked{% endif %}> {{ t(lang, "Featured") }}</label>
+                            </div>
+                            {{ field_errors(errors, "is_featured") }}
+                        </fieldset>
+                        <div class="field">
+                            <label for="tags">{{ t(lang, "Tags") }}</label>
+                            {% set defaults = ["Eloquent", "Blade", "Migrations", "Seeding", "Routing", "Controllers", "Middleware", "Requests", "Responses", "Views", "Forms", "Validation", "Mail", "Notifications"] %}
+                            {% set selected = values.tags or [] %}
+                            <select id="tags" name="tags[]" multiple size="5" aria-describedby="tags-hint" {{ error_attrs(errors, "tags") }}>
+                                {% for tag in defaults %}
+                                    <option {% if tag in selected %}selected{% endif %}>{{ tag }}</option>
+                                {% endfor %}
+                                {% for tag in selected if tag not in defaults %}<option selected>{{ tag }}</option>{% endfor %}
+                            </select>
+                            <p class="hint" id="tags-hint">{{ t(lang, "Up to 3 tags, 20 characters each.") }}</p>
+                            {{ field_errors(errors, "tags") }}
+                        </div>
+                    </div>
+                </section>
+
+                <section class="form-section">
+                    <h2>{{ t(lang, "Cover image") }}</h2>
+                    <div class="form-fields">
+                        <img class="image-preview" data-image-preview {% if editing and post.image %}src="{{ post.image }}"{% else %}hidden{% endif %}
+                             alt="{{ t(lang, 'Image preview') }}">
+                        <div class="field">
+                            <label for="image">{{ t(lang, "Upload an image") }}</label>
+                            <input id="image" name="image" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp" {{ error_attrs(errors, "image") }}>
+                            {{ field_errors(errors, "image") }}
+                        </div>
+                        <div class="field">
+                            <label for="image_url">{{ t(lang, "Image URL") }}</label>
+                            <input id="image_url" name="image_url" type="url" value="{{ values.image_url or '' }}"
+                                   placeholder="https://…" dir="ltr" {{ error_attrs(errors, "image_url") }}>
+                            <p class="hint">{{ t(lang, "Use a public image URL instead of uploading a file.") }}</p>
+                            {{ field_errors(errors, "image_url") }}
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+        <div class="form-buttons">
+            <button type="submit" class="button primary">{{ t(lang, "Update Post" if editing else "Save Post") }}</button>
+            {% if editing %}<a class="button" href="/posts/{{ post.id }}{{ query }}">{{ t(lang, "View post") }}</a>{% endif %}
+            <a class="button" href="/posts{{ query }}">{{ t(lang, "Cancel") }}</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

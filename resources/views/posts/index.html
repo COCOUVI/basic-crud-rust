@@ -1,0 +1,76 @@
+{% extends "layout.html" %}
+{% from "translations.html" import t %}
+{% from "posts/parts.html" import actions, featured, sort_arrow %}
+{% block title %}{{ t(lang, "Posts") }} · Basic CRUD{% endblock %}
+{% block body %}
+<section class="index-heading">
+    <h1>{{ t(lang, "Posts") }}</h1>
+    <div class="filter-bar">
+        <form method="get" action="/posts" role="search">
+            {% if filters.published %}<input type="hidden" name="published" value="1">{% endif %}
+            {% if filters.sort_by %}<input type="hidden" name="sortBy" value="{{ filters.sort_by }}">{% endif %}
+            {% if filters.direction %}<input type="hidden" name="direction" value="{{ filters.direction }}">{% endif %}
+            <label class="sr-only" for="posts-search">{{ t(lang, "Search here") }}</label>
+            <input id="posts-search" type="search" name="search" value="{{ filters.search or '' }}" placeholder="{{ t(lang, 'Search here') }}">
+            <button class="button" type="submit">{{ t(lang, "Search") }}</button>
+        </form>
+        <a class="button primary" href="{{ published_url }}">{{ t(lang, "All Posts" if filters.published else "Published Posts") }}</a>
+    </div>
+</section>
+<div class="card table-scroll" tabindex="0" role="region" aria-label="{{ t(lang, 'Posts') }}">
+    <table>
+        <thead>
+            <tr>
+                <th scope="col">#</th>
+                <th scope="col" {% if filters.sort_by == "title" %}aria-sort="{{ 'descending' if filters.direction == 'desc' else 'ascending' }}"{% endif %}><a href="{{ sort.title }}">{{ t(lang, "Title") }} {{ sort_arrow(filters, "title") }}</a></th>
+                <th scope="col">{{ t(lang, "Category") }}</th>
+                <th scope="col" {% if filters.sort_by == "is_featured" %}aria-sort="{{ 'descending' if filters.direction == 'desc' else 'ascending' }}"{% endif %}><a href="{{ sort.is_featured }}">{{ t(lang, "Featured") }} {{ sort_arrow(filters, "is_featured") }}</a></th>
+                <th scope="col" {% if not filters.sort_by or filters.sort_by == "created_at" %}aria-sort="{{ 'ascending' if filters.sort_by and filters.direction != 'desc' else 'descending' }}"{% endif %}><a href="{{ sort.created_at }}">{{ t(lang, "Dates") }} {{ sort_arrow(filters, "created_at") }}</a></th>
+                <th scope="col">{{ t(lang, "Actions") }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for post in posts %}
+            <tr>
+                <td><span class="row-number">{{ (pagination.from or 1) + loop.index0 }}</span></td>
+                <th scope="row"><a class="post-title" href="/posts/{{ post.id }}{{ query }}"><bdi>{{ post.title }}</bdi></a></th>
+                <td><span class="badge category"><bdi>{{ post.category_title or '' }}</bdi></span></td>
+                <td>{{ featured(lang, post.is_featured) }}</td>
+                <td class="table-dates">
+                    {% if post.created_at %}<time datetime="{{ post.created_at }}" data-format-date>{{ post.created_at }}</time>{% endif %}
+                    {% if post.updated_at %}<time class="relative-date" datetime="{{ post.updated_at }}" data-relative-date>{{ post.updated_at }}</time>{% endif %}
+                </td>
+                <td>{{ actions(lang, post, csrf_token, query, false) }}</td>
+            </tr>
+            {% else %}
+            <tr><td class="empty" colspan="6">
+                <h2>{{ t(lang, "No posts found") }}</h2>
+                {% if filters.search or filters.published %}
+                    <a class="button" href="/posts">{{ t(lang, "All Posts") }}</a>
+                {% else %}
+                    <a class="button primary" href="/posts/create{{ query }}">{{ t(lang, "Create Post") }}</a>
+                {% endif %}
+            </td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% if pagination.last_page > 1 %}
+<nav class="card pagination" aria-label="{{ t(lang, 'Pagination') }}">
+    <bdi class="page-range" dir="ltr">{{ pagination.from or 0 }}–{{ pagination.to or 0 }} / {{ pagination.total }}</bdi>
+    <div class="page-links">
+        {% if pagination.previous %}<a href="{{ pagination.previous }}" rel="prev">{{ t(lang, "Previous") }}</a>{% endif %}
+        {% for link in pagination.links %}
+            {% if link.active %}
+                <span aria-current="page">{{ link.label }}</span>
+            {% elif link.url %}
+                <a href="{{ link.url }}">{{ link.label }}</a>
+            {% else %}
+                <span>{{ link.label }}</span>
+            {% endif %}
+        {% endfor %}
+        {% if pagination.next %}<a href="{{ pagination.next }}" rel="next">{{ t(lang, "Next") }}</a>{% endif %}
+    </div>
+</nav>
+{% endif %}
+{% endblock %}

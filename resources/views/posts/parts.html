@@ -1,0 +1,39 @@
+{% from "translations.html" import t %}
+{% macro featured(lang, value) %}
+    <span class="badge {{ 'featured' if value else 'regular' }}">{{ t(lang, "Featured" if value else "Regular") }}</span>
+{% endmacro %}
+
+{% macro sort_arrow(filters, column) %}
+    <span aria-hidden="true">{% if filters.sort_by != column %}↑↓{% elif filters.direction == "desc" %}↓{% else %}↑{% endif %}</span>
+{% endmacro %}
+
+{% macro actions(lang, post, csrf_token, query, detail) %}
+<div class="post-actions{{ ' detail-actions' if detail else '' }}">
+    <form action="/posts/{{ post.id }}/feature{{ query }}" method="post">
+        <input type="hidden" name="_token" value="{{ csrf_token }}">
+        <input type="hidden" name="_method" value="PATCH">
+        {% if detail %}<input type="hidden" name="from_detail" value="1">{% endif %}
+        <button class="{{ 'button ' if detail else 'text-action ' }}{{ 'accent' if post.is_featured else '' }}" type="submit">{{ t(lang, "Unfeature" if post.is_featured else "Feature") }}</button>
+    </form>
+    {% if not detail %}<span aria-hidden="true">/</span>{% endif %}
+    <a class="{{ 'button' if detail else 'text-action' }}" href="/posts/{{ post.id }}/edit{{ query }}">{{ t(lang, "Edit") }}</a>
+    {% if not detail %}<span aria-hidden="true">/</span>{% endif %}
+    <form action="/posts/{{ post.id }}{{ query }}" method="post" data-confirm="{{ t(lang, 'Are you sure you want to delete this post?') }}">
+        <input type="hidden" name="_token" value="{{ csrf_token }}">
+        <input type="hidden" name="_method" value="DELETE">
+        <button class="{{ 'button' if detail else 'text-action' }} danger" type="submit">{{ t(lang, "Delete") }}</button>
+    </form>
+</div>
+{% endmacro %}
+
+{% macro field_errors(errors, field) %}
+    {% if errors and errors[field] %}
+    <ul class="field-errors" id="{{ field }}-errors">
+        {% for message in errors[field] %}<li>{{ message }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+{% endmacro %}
+
+{% macro error_attrs(errors, field) %}
+    {% if errors and errors[field] %}aria-invalid="true" aria-describedby="{{ field }}-errors"{% endif %}
+{% endmacro %}

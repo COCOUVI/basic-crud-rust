@@ -1,0 +1,32 @@
+{% extends "layout.html" %}
+{% from "translations.html" import t %}
+{% from "posts/parts.html" import actions, featured %}
+{% block title %}{{ post.title }} · Basic CRUD{% endblock %}
+{% block body %}
+<div class="narrow">
+    <header class="detail-header">
+        <div>
+            <a class="breadcrumb" href="/posts{{ query }}">{{ t(lang, "View All") }}</a>
+            <div class="detail-meta">
+                <span class="badge category"><bdi>{{ post.category_title or '' }}</bdi></span>
+                {{ featured(lang, post.is_featured) }}
+                {% if post.published_at %}<span>{{ t(lang, "Published") }} <time datetime="{{ post.published_at }}" data-format-datetime>{{ post.published_at }}</time></span>{% endif %}
+                {% if post.updated_at %}<span>{{ t(lang, "Updated") }} <time datetime="{{ post.updated_at }}" data-relative-date>{{ post.updated_at }}</time></span>{% endif %}
+            </div>
+            <h1><bdi>{{ post.title }}</bdi></h1>
+            {% if post.description %}<p class="description">{{ post.description }}</p>{% endif %}
+        </div>
+        {{ actions(lang, post, csrf_token, query, true) }}
+    </header>
+    <article class="card article">
+        {% if post.image %}<img class="cover" src="{{ post.image }}" alt="{{ post.title }}">{% endif %}
+        <div class="article-content">{{ post.content | safe }}</div>
+        <footer>
+            <div class="tags">
+                {% for tag in post.tags or [] %}<span class="badge regular"><bdi>{{ tag }}</bdi></span>{% endfor %}
+            </div>
+            {{ featured(lang, post.is_featured) }}
+        </footer>
+    </article>
+</div>
+{% endblock %}

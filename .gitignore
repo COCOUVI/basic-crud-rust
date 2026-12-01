@@ -1,10 +1,10 @@
 /target/
 /node_modules/
+/public/build/
+/playwright-report/
+/test-results/
 /.env
-/.env.local
-/.env.*.local
-!/.env.example
-*.sqlite
-*.sqlite3
-*.sqlite-wal
-*.sqlite-shm
+/.env.testing
+/storage/**/*.sqlite*
+/storage/app/public/
+/.cargo/config.local.toml

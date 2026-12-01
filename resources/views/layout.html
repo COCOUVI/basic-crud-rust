@@ -1,0 +1,42 @@
+{% from "translations.html" import t %}
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ dir }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Basic CRUD{% endblock %}</title>
+    <link rel="stylesheet" href="/build/app.css">
+    <script type="module" src="/build/app.js"></script>
+</head>
+<body>
+    <a class="skip-link" href="#main">{{ t(lang, "Skip to content") }}</a>
+    <header class="site-header">
+        <div class="shell header-inner">
+            <a class="brand" href="/posts{{ query }}"><span aria-hidden="true">L</span> Basic CRUD</a>
+            <div class="navigation">
+                <nav aria-label="{{ t(lang, 'Main navigation') }}">
+                    <a href="/posts{{ query }}">{{ t(lang, "Posts") }}</a>
+                    <a class="button primary" href="/posts/create{{ query }}">{{ t(lang, "Create Post") }}</a>
+                    <a href="https://github.com/MrPunyapal/basic-crud-rust" rel="noopener noreferrer">GitHub</a>
+                </nav>
+                <details class="language">
+                    <summary class="button" aria-label="{{ t(lang, 'Languages') }}">
+                        {{ {"en":"English","fr":"Français","ar":"العربية","hi":"हिन्दी","gu":"ગુજરાતી"}[lang] }}
+                        <span aria-hidden="true">⌄</span>
+                    </summary>
+                    <nav aria-label="{{ t(lang, 'Languages') }}">
+                        {% for code, label in {"en":"English","fr":"Français","ar":"العربية","hi":"हिन्दी","gu":"ગુજરાતી"} | items %}
+                            <a href="/set-locale/{{ code }}?return_to={{ return_to | urlencode }}"
+                               lang="{{ code }}" {% if lang == code %}aria-current="true"{% endif %}>{{ label }}</a>
+                        {% endfor %}
+                    </nav>
+                </details>
+            </div>
+        </div>
+    </header>
+    <main class="shell page" id="main">
+        {% if success %}<p role="status" class="notice">{{ success }}</p>{% endif %}
+        {% block body %}{% endblock %}
+    </main>
+</body>
+</html>
