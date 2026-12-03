@@ -1,9 +1,11 @@
+use laravel::db::{self, Builder};
 use laravel::pagination::Paginator;
 use laravel::prelude::*;
+use laravel::time::Timestamp;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::PostView;
+use super::{PostView, numeric_bool};
 use crate::models::{Category, Post};
 
 pub const PER_PAGE: u64 = 10;
@@ -106,8 +108,19 @@ impl Filters {
     }
 }
 
-pub async fn page(filters: &Filters) -> laravel::Result<Paginator<PostView>> {
-    let mut query = Post::query().filter(Post::active());
+#[derive(db::FromRow, Serialize)]
+pub struct ListPost {
+    id: i64,
+    title: String,
+    category_title: Option<String>,
+    #[serde(serialize_with = "numeric_bool")]
+    is_featured: bool,
+    created_at: Timestamp,
+    updated_at: Timestamp,
+}
+
+fn filtered<M>(mut query: Builder<M>, filters: &Filters) -> Builder<M> {
+    query = query.filter(Post::active());
     if let Some(search) = &filters.search {
         query = query.filter(Post::title.contains(search));
     }
@@ -123,16 +136,31 @@ pub async fn page(filters: &Filters) -> laravel::Result<Paginator<PostView>> {
         (Some(Sort::CreatedAt), Direction::Asc) => Post::created_at.asc(),
         _ => Post::created_at.desc(),
     };
-    let page = query
-        .with(Post::category)
-        .order_by(order)
-        .order_by(Post::id.desc())
+    query.order_by(order).order_by(Post::id.desc())
+}
+
+pub async fn listing_page(filters: &Filters) -> laravel::Result<Paginator<ListPost>> {
+    let category = Category::query()
+        .filter(Category::active())
+        .select_column(Category::title)
+        .filter(db::col("categories.id").eq(db::col("posts.category_id")));
+    let query = db::table("posts")
+        .select([
+            "posts.id",
+            "posts.title",
+            "posts.is_featured",
+            "posts.created_at",
+            "posts.updated_at",
+        ])
+        .add_select([category.alias("category_title")]);
+    Ok(filtered(query, filters).paginate(PER_PAGE).await?.with_query_string())
+}
+
+pub async fn api_page(filters: &Filters) -> laravel::Result<Paginator<Post>> {
+    Ok(filtered(Post::query(), filters)
         .paginate(PER_PAGE)
-        .await?;
-    Ok(page.with_query_string().map(|post| {
-        let category_title = post.category.deleted_at.is_none().then(|| post.category.title.clone());
-        PostView::new(post, category_title)
-    }))
+        .await?
+        .with_query_string())
 }
 
 pub async fn present(post: Post) -> laravel::Result<PostView> {
@@ -144,20 +172,35 @@ pub async fn present(post: Post) -> laravel::Result<PostView> {
     Ok(PostView::new(post, category_title))
 }
 
-pub fn pagination(page: &Paginator<PostView>) -> Value {
-    let serialized = serde_json::to_value(page).expect("post paginator is serializable");
-    let per_page = page.per_page();
+// Laravel 0.1.2 exposes its link window through pagination serialization.
+pub fn split_page<T>(page: Paginator<T>) -> (Vec<T>, Paginator<()>) {
+    let mut items = Vec::with_capacity(page.items().len());
+    let navigation = page.map(|item| items.push(item));
+    (items, navigation)
+}
+
+pub fn page_range(page: &Paginator<()>) -> (Option<u64>, Option<u64>) {
     let count = page.items().len() as u64;
-    let offset = (page.current_page() - 1) * per_page;
-    let mut links = serialized["links"].as_array().cloned().unwrap_or_default();
-    if links.len() >= 2 {
+    let offset = (page.current_page() - 1) * page.per_page();
+    ((count > 0).then_some(offset + 1), (count > 0).then_some(offset + count))
+}
+
+pub fn page_links(page: &Paginator<()>) -> Value {
+    serde_json::to_value(page).expect("pagination metadata is serializable")["links"].take()
+}
+
+pub fn pagination(page: &Paginator<()>) -> Value {
+    let (from, to) = page_range(page);
+    let mut links = page_links(page);
+    if let Some(links) = links.as_array_mut()
+        && links.len() >= 2
+    {
         links.remove(0);
         links.pop();
     }
     json!({
-        "page":page.current_page(), "per_page":per_page, "total":page.total(),
-        "last_page":page.last_page(), "from": (count > 0).then_some(offset + 1),
-        "to": (count > 0).then_some(offset + count), "links":links,
+        "page":page.current_page(), "per_page":page.per_page(), "total":page.total(),
+        "last_page":page.last_page(), "from":from, "to":to, "links":links,
         "previous":page.previous_page_url(), "next":page.next_page_url(),
     })
 }

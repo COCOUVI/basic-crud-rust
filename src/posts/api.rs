@@ -10,7 +10,7 @@ use crate::models::Post;
 
 pub async fn index(request: Request) -> laravel::Result<Json<Value>> {
     let filters: Filters = request.query().await?;
-    let page = query::page(&filters).await?;
+    let (posts, page) = query::split_page(query::api_page(&filters).await?);
     let origin = request.origin();
     let absolute = |path: Option<String>| {
         path.map(|path| {
@@ -21,20 +21,20 @@ pub async fn index(request: Request) -> laravel::Result<Json<Value>> {
             }
         })
     };
-    let meta = query::pagination(&page);
-    let standard = serde_json::to_value(&page).expect("post paginator is serializable");
+    let (from, to) = query::page_range(&page);
+    let links = query::page_links(&page);
     Ok(Json(json!({
-        "data": page.items().iter().map(|post| api_post(post, &origin)).collect::<Vec<_>>(),
+        "data": posts.into_iter().map(|post| api_post(&PostView::new(post, None), &origin)).collect::<Vec<_>>(),
         "links": { "first":absolute(Some(page.url(1))), "last":absolute(Some(page.url(page.last_page()))),
                    "prev":absolute(page.previous_page_url()), "next":absolute(page.next_page_url()) },
-        "meta": { "current_page":page.current_page(), "from":meta["from"], "to":meta["to"],
+        "meta": { "current_page":page.current_page(), "from":from, "to":to,
                   "last_page":page.last_page(), "per_page":page.per_page(), "total":page.total(),
-                  "links":standard["links"], "path":format!("{origin}/api/posts") },
+                  "links":links, "path":format!("{origin}/api/posts") },
     })))
 }
 
 pub async fn show(post: Post, request: Request) -> laravel::Result<Json<Value>> {
-    let post = query::present(post.ensure_active()?).await?;
+    let post = PostView::new(post.ensure_active()?, None);
     Ok(Json(json!({"data":api_post(&post, &request.origin())})))
 }
 
@@ -54,7 +54,7 @@ async fn save(mut request: Request, previous: Option<Post>) -> laravel::Result<(
     } else {
         StatusCode::CREATED
     };
-    let post = query::present(post).await?;
+    let post = PostView::new(post, None);
     Ok((status, Json(json!({"data":api_post(&post, &request.origin())}))))
 }
 

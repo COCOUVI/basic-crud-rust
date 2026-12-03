@@ -10,7 +10,10 @@ use crate::models::{Category, Post};
 
 fn page(name: &str, request: &Request, session: &Session, filters: &Filters, context: Value) -> View {
     let locale = Locale::web(request);
-    let mut data = context.as_object().cloned().unwrap_or_default();
+    let mut data = match context {
+        Value::Object(data) => data,
+        _ => Map::new(),
+    };
     data.insert("lang".into(), json!(locale.code()));
     data.insert("dir".into(), json!(locale.direction()));
     data.insert("csrf_token".into(), json!(session.token()));
@@ -32,7 +35,7 @@ fn page(name: &str, request: &Request, session: &Session, filters: &Filters, con
 pub async fn index(session: Session, request: Request) -> laravel::Result<View> {
     let filters: Filters = request.query().await?;
     session.put("posts.query", filters.query_string());
-    let posts = query::page(&filters).await?;
+    let (posts, pagination) = query::split_page(query::listing_page(&filters).await?);
     Ok(page(
         "posts.index",
         &request,
@@ -40,7 +43,7 @@ pub async fn index(session: Session, request: Request) -> laravel::Result<View> 
         &filters,
         json!({
             "filters": { "search": filters.search, "published":filters.published, "sort_by":filters.sort_by, "direction":filters.direction },
-            "posts": posts.items(), "pagination":query::pagination(&posts),
+            "posts": posts, "pagination":query::pagination(&pagination),
             "sort": {
                 "title":filters.sort_url(Sort::Title), "is_featured":filters.sort_url(Sort::IsFeatured),
                 "created_at":filters.sort_url(Sort::CreatedAt),
