@@ -7,12 +7,17 @@ export default defineConfig({
         outDir: 'public/build',
         emptyOutDir: true,
         rollupOptions: {
-            input: 'resources/frontend/app.js',
+            input: {
+                app: 'resources/frontend/app.js',
+                'post-form': 'resources/frontend/post-form.js',
+            },
             output: {
-                entryFileNames: 'app.js',
-                assetFileNames: ({ names }) => names.includes('app.css')
-                    ? 'app.css'
-                    : 'fonts/[name]-[hash][extname]',
+                entryFileNames: '[name].js',
+                assetFileNames: ({ names }) => names.some(name => name === 'app.css' || name === 'post-form.css')
+                    ? '[name][extname]'
+                    : names.some(name => name.endsWith('.woff2'))
+                        ? 'fonts/[name]-[hash][extname]'
+                        : 'assets/[name]-[hash][extname]',
             },
         },
     },

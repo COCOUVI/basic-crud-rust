@@ -5,6 +5,10 @@
 {% set values = form or post or {} %}
 {% set heading = "Edit Post" if editing else "Create Post" %}
 {% block title %}{{ t(lang, heading) }} · Basic CRUD{% endblock %}
+{% block editor_assets %}
+<link rel="stylesheet" href="/build/post-form.css">
+<script type="module" src="/build/post-form.js"></script>
+{% endblock %}
 {% block body %}
 <div class="narrow">
     <header class="form-heading">
